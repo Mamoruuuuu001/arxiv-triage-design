@@ -1,0 +1,19 @@
+@startuml
+title DownloadItem lifecycle for one exact version
+[*] --> READY : resolved or selected
+READY --> FETCHING : start() [batch and folder validated]
+FETCHING --> SAVED : complete(path) [complete file available]
+FETCHING --> FAILED : fail(reason) [transfer or write failed]
+FAILED --> FETCHING : start() [reader retries]
+SAVED --> [*]
+note right of READY
+  Selecting a topic result is the triage step.
+  Each item refers to one version in one destination.
+  Unresolved references have no DownloadItem.
+  Save an ambiguous match only after user selection.
+end note
+note right of SAVED
+  A confirmed existing file also counts as saved.
+  Return the local path for every linked reference.
+end note
+@enduml

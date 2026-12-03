@@ -1,0 +1,75 @@
+@startuml
+title UC-01 and UC-05 — Paste references, download matches, resolve ambiguity
+actor Reader
+participant NiceGUI as UI
+participant PaperService as S
+participant ReferenceResolver as R
+participant ArxivClient as A
+Reader -> UI : Paste reference section and select folder
+UI -> S : fetch_references(text, folder)
+S -> R : split(text)
+loop next 20 entries at most
+ S -> R : resolve(entry)
+ R -> A : lookup(entry)
+ A --> R : version-specific candidates
+ R --> S : filtered candidates or source error
+ alt one matching work
+  S -> S : collect exact version for batch
+ else ambiguous, missing or failed
+  S -> S : retain candidates or reason by entry
+ end
+end
+S -> S : save_batch(resolved papers, folder)
+UI -> S : report()
+S --> UI : outcomes by input entry
+opt reader selects an ambiguous match
+ Reader -> UI : Select exact candidate
+ UI -> S : choose(entry_index, paper)
+ S -> S : save_batch([paper], reference_folder)
+end
+@enduml
+
+@startuml
+title UC-02 to UC-04 — Search, page and save
+actor Reader
+participant NiceGUI as UI
+participant PaperService as S
+participant ArxivClient as A
+participant RelevanceScorer as R
+participant DownloadItem as I
+participant PdfStore as F
+Reader -> UI : Enter filters or a title with exact/word mode
+UI -> S : search_topic(topic)
+S -> A : search(topic, cursor, 20)
+A --> S : distinct versions and continuation
+S --> UI : alphabetical paper versions
+loop displayed versions
+ UI -> S : display_matches(paper)
+ S -> R : matched_words(topic, paper)
+ R --> S : distinct title matches
+ S --> UI : words (count gives score)
+end
+opt next page requested
+ UI -> S : next_page()
+ S -> A : search(topic, cursor, 20)
+ A --> S : next versions and continuation
+ S --> UI : next alphabetical page
+end
+Reader -> UI : Select versions and choose or reuse topic folder
+UI -> S : save_batch(papers, topic_folder)
+alt more than 20 distinct versions
+ S --> UI : batch size error
+else size accepted
+ S -> F : validate(topic_folder)
+ loop one item per distinct version
+  S -> I : start()
+  S -> F : save(paper, topic_folder)
+  alt complete or already present
+   S -> I : complete(path)
+  else transfer or write failed
+   S -> I : fail(reason)
+  end
+ end
+ S --> UI : per-version outcomes
+end
+@enduml

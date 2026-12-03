@@ -1,0 +1,94 @@
+@startuml
+skinparam classAttributeIconSize 0
+enum TitleMode {
+ EXACT
+ WORDS
+}
+class ResearchTopic {
+ +title: Optional[str]
+ +title_mode: TitleMode
+ +keywords: list[str]
+ +categories: list[str]
+ +authors: list[str]
+ +validate(): void
+}
+class ArxivPaper {
+ +versioned_id: str
+ +title: str
+ +authors: list[str]
+ +abstract: Optional[str]
+ +year: Optional[int]
+ +categories: list[str]
+ +pdf_url: str
+}
+class RelevanceScorer {
+ +matched_words(topic: ResearchTopic, paper: ArxivPaper): list[str]
+ +score(topic: ResearchTopic, paper: ArxivPaper): int
+}
+class ReferenceResolver {
+ +split(text: str): list[str]
+ +resolve(entry: str): list[ArxivPaper]
+}
+note right of ReferenceResolver
+  Zero, one or several works indicate
+  missing, resolved or ambiguous.
+  Source errors propagate separately.
+end note
+enum DownloadStatus {
+ READY
+ FETCHING
+ SAVED
+ FAILED
+}
+class DownloadItem {
+ +paper: ArxivPaper
+ +status: DownloadStatus
+ +path: Optional[Path]
+ +error: Optional[str]
+ +start(): void
+ +complete(path: Path): void
+ +fail(reason: str): void
+}
+class ArxivClient <<adapter>> {
+ +search(topic: ResearchTopic, cursor: str, limit: int): tuple[list[ArxivPaper], str]
+ +lookup(entry: str): list[ArxivPaper]
+}
+class PdfStore <<adapter>> {
+ +validate(folder: Path): void
+ +save(paper: ArxivPaper, folder: Path): Path
+}
+class PaperService {
+ {static} +BATCH_LIMIT: int = 20
+ -topic: Optional[ResearchTopic]
+ -topic_folder: Optional[Path]
+ -reference_folder: Optional[Path]
+ -cursor: str
+ -remaining_entries: list[str]
+ -candidates: dict[int, list[ArxivPaper]]
+ -outcomes: dict[int, str]
+ +fetch_references(text: str, folder: Path): void
+ +search_topic(topic: ResearchTopic): list[ArxivPaper]
+ +display_matches(paper: ArxivPaper): list[str]
+ +save_batch(papers: list[ArxivPaper], folder: Path): list[DownloadItem]
+ +next_page(): list[ArxivPaper]
+ +next_references(): void
+ +choose(entry_index: int, paper: ArxivPaper): DownloadItem
+ +retry_reference(entry_index: int): void
+ +report(): dict[int, str]
+}
+ResearchTopic --> TitleMode
+note right of PaperService
+ First topic save binds its folder for later pages.
+ Reference continuation and retry reuse the bibliography folder.
+end note
+PaperService o-- "0..1" ResearchTopic
+PaperService o-- "*" DownloadItem
+PaperService --> ReferenceResolver
+PaperService --> RelevanceScorer
+PaperService --> ArxivClient
+PaperService --> PdfStore
+ReferenceResolver --> ArxivClient
+RelevanceScorer ..> ArxivPaper
+DownloadItem --> "1" ArxivPaper
+DownloadItem --> DownloadStatus
+@enduml
