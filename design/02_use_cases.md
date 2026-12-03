@@ -6,7 +6,7 @@
 @startuml
 left to right direction
 actor Reader
-actor "arXiv" as Source
+actor "arXiv API" as Source <<system>>
 rectangle "arXiv PDF downloader" {
  usecase "UC-01 Fetch pasted references" as Ref
  usecase "UC-02 Search by topic" as Search
@@ -21,11 +21,20 @@ Reader --> Next
 Reader --> Choose
 Ref ..> Save : <<include>>
 Choose ..> Save : <<include>>
+Next ..> Ref : <<extend>>
+Next ..> Search : <<extend>>
+Choose ..> Ref : <<extend>>
 Ref -- Source
 Search -- Source
 Save -- Source
+Next -- Source
 @enduml
 ```
+
+- **Reader** (primary actor) uses the local NiceGUI application.
+- **arXiv API** (secondary actor) is an external system that returns paper metadata and PDFs.
+- `<<include>>`: fetching references and resolving a citation always save PDFs through UC-03.
+- `<<extend>>`: UC-04 optionally continues a reference list or a topic search; UC-05 optionally extends UC-01 when a citation is ambiguous.
 
 ## 2. Detailed use cases
 
